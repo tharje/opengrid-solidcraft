@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "opengrid",
+  "name": "openGrid",
+  "kind": "plugin",
+  "version": "0.3.1",
+  "licence": "MIT",
+  "min_app_version": "0.43.0",
+  "summary": "openGrid wall and desk boards on the 28 mm grid, Full or Lite, with screw holes and cut corners, as editable features.",
+  "category": "generators",
+  "tags": ["opengrid", "wall", "organizer", "storage", "board"],
+  "permissions": ["commands:model", "commands:sketch", "commands:solid", "commands:timeline"],
+  "files": [
+    { "asset": "opengrid-0.3.1.zip", "role": "package" },
+    { "path": "docs/images/board-full.png", "role": "image" },
+    { "path": "docs/images/board-lite.png", "role": "image" },
+    { "path": "docs/images/dialog.png", "role": "image" }
+  ]
+}
