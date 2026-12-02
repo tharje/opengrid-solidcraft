@@ -1,0 +1,18 @@
+{
+  "entry": "board",
+  "params": {
+    "width": 4,
+    "height": 4,
+    "leave_out": "3-3, 4-3, 3-4, 4-4",
+    "screw_holes": "Every node"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 13139.959
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

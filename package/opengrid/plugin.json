@@ -1,10 +1,11 @@
 {
   "id": "opengrid",
   "name": "openGrid",
-  "version": "0.3.1",
-  "description": "openGrid wall and desk boards on the 28 mm grid, Full or Lite, with screw holes and cut corners, as editable sketches and features.",
+  "version": "0.4.0",
+  "description": "openGrid wall and desk boards on the 28 mm grid: Full, Lite or Heavy, any shape of tiles, with connector slots, screw holes and cut corners, as editable sketches and features.",
   "capabilities": [
-    "commands@0.1"
+    "commands@0.2",
+    "dialog@0.1"
   ],
   "runtime": {
     "module": "plugin.wasm",
@@ -17,14 +18,13 @@
           "required": [
             "width",
             "height",
-            "board",
-            "screw_holes"
+            "board"
           ],
           "properties": {
             "width": {
               "type": "integer",
               "title": "Width (tiles)",
-              "description": "Tiles across, 28 mm each. At most 100 tiles in one board",
+              "description": "Tiles across, 28 mm each",
               "minimum": 1,
               "maximum": 20,
               "default": 4
@@ -40,30 +40,75 @@
             "board": {
               "type": "string",
               "title": "Board",
-              "description": "Full: 6.8 mm, mounts with mounting snaps, takes every snap. Lite: 4 mm, flat back, screwed straight to the wall",
+              "description": "Full: 6.8 mm, mounts with mounting snaps, takes every snap. Lite: 4 mm, flat back, screwed or stuck to the wall. Heavy: 13.8 mm, a Full front on both faces, for standing free or hanging from its side",
               "enum": [
                 "Full",
-                "Lite"
+                "Lite",
+                "Heavy"
               ],
               "default": "Full"
+            },
+            "leave_out": {
+              "type": "string",
+              "title": "Leave out tiles",
+              "description": "Tiles to leave out, for an L, T or other shape: column-row, counted from 1 at the front left, e.g. 3-2, 3-3",
+              "maxLength": 400,
+              "default": ""
+            },
+            "connectors": {
+              "type": "string",
+              "title": "Connector slots",
+              "description": "Slots in the edges for openGrid's connectors, to join boards side by side",
+              "enum": [
+                "All sides",
+                "Left and right",
+                "Front and back",
+                "None"
+              ],
+              "default": "All sides"
             },
             "screw_holes": {
               "type": "string",
               "title": "Screw holes",
-              "description": "Countersunk holes for 4 mm wood screws where the grid lines cross (not on the edges)",
+              "description": "Countersunk holes where the grid lines cross, inside the board. Corners: one near each outer corner",
               "enum": [
                 "None",
+                "Corners",
                 "Every node",
                 "Every 2nd node",
                 "Every 3rd node"
               ],
               "default": "None"
             },
-            "corner_chamfers": {
-              "type": "boolean",
+            "screw": {
+              "type": "string",
+              "title": "Screw",
+              "description": "The screw the holes are for",
+              "enum": [
+                "4 mm wood screw",
+                "3.5 mm wood screw",
+                "3 mm wood screw",
+                "M4 countersunk",
+                "M3 countersunk"
+              ],
+              "default": "4 mm wood screw"
+            },
+            "chamfers": {
+              "type": "string",
               "title": "Cut corners",
-              "description": "Cut the board's four outer corners off, as openGrid does",
-              "default": true
+              "description": "Corners: the board's outer corners cut off, as openGrid does. Everywhere: also a diamond at every node without a hole, and a notch at every edge node without a connector slot",
+              "enum": [
+                "Corners",
+                "Everywhere",
+                "None"
+              ],
+              "default": "Corners"
+            },
+            "solid_back": {
+              "type": "boolean",
+              "title": "Solid back",
+              "description": "Lite only: a 0.6 mm solid back, for double-sided tape",
+              "default": false
             },
             "position_x": {
               "type": "number",
@@ -97,12 +142,211 @@
             "kind": "ribbon",
             "name": "Board"
           }
+        ],
+        "dialog_hook": true
+      },
+      {
+        "name": "wall",
+        "effect": "edit",
+        "job": true,
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "wall_width",
+            "wall_height"
+          ],
+          "properties": {
+            "wall_width": {
+              "type": "number",
+              "title": "Wall width",
+              "description": "The width to fill. Whole tiles of 28 mm fit in it",
+              "minimum": 28,
+              "maximum": 5000,
+              "default": 560,
+              "unit": "mm"
+            },
+            "wall_height": {
+              "type": "number",
+              "title": "Wall height",
+              "description": "The height to fill",
+              "minimum": 28,
+              "maximum": 5000,
+              "default": 280,
+              "unit": "mm"
+            },
+            "max_board": {
+              "type": "number",
+              "title": "Largest board",
+              "description": "The biggest board your printer takes: a 256 mm bed takes 9 tiles (252 mm)",
+              "minimum": 28,
+              "maximum": 1000,
+              "default": 252,
+              "unit": "mm"
+            },
+            "board": {
+              "type": "string",
+              "title": "Board",
+              "description": "Full: 6.8 mm, mounts with mounting snaps, takes every snap. Lite: 4 mm, flat back, screwed or stuck to the wall. Heavy: 13.8 mm, a Full front on both faces, for standing free or hanging from its side",
+              "enum": [
+                "Full",
+                "Lite",
+                "Heavy"
+              ],
+              "default": "Full"
+            },
+            "screw_holes": {
+              "type": "string",
+              "title": "Screw holes",
+              "description": "Countersunk holes where the grid lines cross, inside the board. Corners: one near each outer corner",
+              "enum": [
+                "None",
+                "Corners",
+                "Every node",
+                "Every 2nd node",
+                "Every 3rd node"
+              ],
+              "default": "None"
+            },
+            "screw": {
+              "type": "string",
+              "title": "Screw",
+              "description": "The screw the holes are for",
+              "enum": [
+                "4 mm wood screw",
+                "3.5 mm wood screw",
+                "3 mm wood screw",
+                "M4 countersunk",
+                "M3 countersunk"
+              ],
+              "default": "4 mm wood screw"
+            },
+            "chamfers": {
+              "type": "string",
+              "title": "Cut corners",
+              "description": "Corners: the wall's four outer corners cut off. Everywhere: also a diamond at every node without a hole",
+              "enum": [
+                "Corners",
+                "Everywhere",
+                "None"
+              ],
+              "default": "Corners"
+            },
+            "solid_back": {
+              "type": "boolean",
+              "title": "Solid back",
+              "description": "Lite only: a 0.6 mm solid back, for double-sided tape",
+              "default": false
+            },
+            "make_connectors": {
+              "type": "boolean",
+              "title": "Make the connectors",
+              "description": "Also make the connectors that join the boards",
+              "default": true
+            },
+            "clearance": {
+              "type": "number",
+              "title": "Connector clearance",
+              "description": "How much smaller than the slot each connector is on every side",
+              "minimum": 0,
+              "maximum": 0.4,
+              "default": 0.1,
+              "unit": "mm"
+            },
+            "position_x": {
+              "type": "number",
+              "title": "Position X",
+              "description": "Corner of the board",
+              "default": 0,
+              "unit": "mm"
+            },
+            "position_y": {
+              "type": "number",
+              "title": "Position Y",
+              "description": "Corner of the board",
+              "default": 0,
+              "unit": "mm"
+            },
+            "title": {
+              "type": "string",
+              "title": "Name",
+              "description": "Leave empty for openGrid wall. Each board is named after it, with its column and row",
+              "maxLength": 50
+            }
+          },
+          "x-solidcraft-icon": "i/board.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "openGrid wall"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Wall"
+          }
+        ]
+      },
+      {
+        "name": "connector",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "title": "Connectors",
+              "description": "How many to make: one for every slot on the edges that meet",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 4
+            },
+            "clearance": {
+              "type": "number",
+              "title": "Clearance",
+              "description": "How much smaller than the slot each connector is on every side. More if they are too tight to push in, less if they are loose",
+              "minimum": 0,
+              "maximum": 0.4,
+              "default": 0.1,
+              "unit": "mm"
+            },
+            "position_x": {
+              "type": "number",
+              "title": "Position X",
+              "default": 0,
+              "unit": "mm"
+            },
+            "position_y": {
+              "type": "number",
+              "title": "Position Y",
+              "default": 0,
+              "unit": "mm"
+            },
+            "title": {
+              "type": "string",
+              "title": "Body name",
+              "description": "Leave empty for openGrid connectors and the count",
+              "maxLength": 60
+            }
+          },
+          "x-solidcraft-icon": "i/board.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "openGrid connectors"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Connectors"
+          }
         ]
       }
     ],
     "commands": [
       "sketch.create",
       "sketch.line",
+      "sketch.arc.three_point",
       "sketch.finish",
       "solid.box",
       "solid.loft",
@@ -113,12 +357,17 @@
       "solid.combine",
       "solid.remove",
       "model.body_features",
-      "timeline.group"
+      "timeline.group",
+      "plugin.preview"
     ],
     "limits": {
       "fuel": 2000000000,
       "memory_mib": 64,
       "deadline_ms": 30000
     }
+  },
+  "min_host_version": "0.53.0",
+  "updates": {
+    "github": "tharje/opengrid-solidcraft"
   }
 }

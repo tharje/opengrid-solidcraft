@@ -1,0 +1,20 @@
+{
+  "entry": "board",
+  "params": {
+    "width": 4,
+    "height": 4,
+    "board": "Lite",
+    "solid_back": true,
+    "screw_holes": "Corners",
+    "screw": "M3 countersunk"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 17753.719
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

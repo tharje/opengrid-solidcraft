@@ -1,0 +1,19 @@
+{
+  "entry": "board",
+  "params": {
+    "width": 4,
+    "height": 3,
+    "chamfers": "Everywhere",
+    "connectors": "Left and right",
+    "screw_holes": "Corners"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 12470.447
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

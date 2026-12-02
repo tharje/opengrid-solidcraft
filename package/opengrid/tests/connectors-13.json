@@ -1,0 +1,15 @@
+{
+  "entry": "connector",
+  "params": {
+    "count": 13
+  },
+  "expect": {
+    "model": {
+      "body_count": 13,
+      "total": {
+        "volume_mm3": 1134.135
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

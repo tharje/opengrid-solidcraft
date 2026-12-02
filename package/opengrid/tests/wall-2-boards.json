@@ -1,0 +1,17 @@
+{
+  "entry": "wall",
+  "params": {
+    "wall_width": 300,
+    "wall_height": 150,
+    "max_board": 140
+  },
+  "expect": {
+    "model": {
+      "body_count": 6,
+      "total": {
+        "volume_mm3": 60826.091
+      }
+    },
+    "tolerance": 0.0001
+  }
+}
