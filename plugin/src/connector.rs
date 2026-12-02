@@ -3,7 +3,7 @@
 //! waist where the two halves meet that is narrower than the head, so the peg clicks past the
 //! slot's neck and holds.
 
-use crate::{cmd, r4, sketch};
+use crate::{cmd, r4, Frame, WORLD};
 use serde_json::{json, Map, Value};
 
 /// The slot the peg goes in (see `board::slot_profile`): head radius, how far in its centre
@@ -24,6 +24,8 @@ pub struct Options {
     /// How much smaller than the slot the peg is on every side (mm).
     pub clearance: f64,
     pub origin: [f64; 2],
+    /// Where they are built (see `Frame`).
+    pub frame: [f64; 12],
     pub name: String,
 }
 
@@ -48,7 +50,7 @@ pub fn parse(params: &Value) -> Result<Options, String> {
         s if s.chars().count() > 60 => return Err("title is too long (at most 60 characters)".into()),
         s => s.to_string(),
     };
-    Ok(Options { count, clearance, origin: [num("position_x")?, num("position_y")?], name })
+    Ok(Options { count, clearance, origin: [num("position_x")?, num("position_y")?], frame: WORLD, name })
 }
 
 /// The outline of one peg centred on `c`, along X: lines and three-point arcs.
@@ -103,13 +105,14 @@ pub fn commands(o: &Options) -> Vec<Value> {
         }
     }).collect();
     let b = o.name.as_str();
-    sketch(&mut out, 0.0, b, items);
+    let f = Frame(o.frame);
+    f.flat(&mut out, b, 0.0, items);
     out.push(cmd("solid.extrude", json!({"sketch": b, "distance": PEG_T, "operation": "new", "body_name": b})));
     let (cols, rows) = (o.count.min(PER_ROW), o.count.div_ceil(PER_ROW));
     if o.count > 1 {
-        let mut p = json!({"bodies": [b], "dir1": [1, 0, 0], "count1": cols, "spacing1": r4(len + GAP), "save": "pegs"});
+        let mut p = json!({"bodies": [b], "dir1": f.dir([1.0, 0.0, 0.0]), "count1": cols, "spacing1": r4(len + GAP), "save": "pegs"});
         if rows > 1 {
-            p["dir2"] = json!([0, 1, 0]);
+            p["dir2"] = f.dir([0.0, 1.0, 0.0]);
             p["count2"] = json!(rows);
             p["spacing2"] = json!(r4(2.0 * R + GAP));
         }

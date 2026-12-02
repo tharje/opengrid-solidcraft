@@ -162,6 +162,18 @@
             "wall_height"
           ],
           "properties": {
+            "face": {
+              "type": "array",
+              "title": "On a face",
+              "description": "Click a wall or another flat face on your model: it is filled with boards lying on it, together and centred, tiles that don't fit on it left out. Overrides width, height and position",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
             "wall_width": {
               "type": "number",
               "title": "Wall width",
@@ -288,7 +300,8 @@
             }
           },
           "x-solidcraft-icon": "i/wall.svg",
-          "x-solidcraft-field-order": "declared"
+          "x-solidcraft-field-order": "declared",
+          "additionalProperties": true
         },
         "slots": [
           {
@@ -446,7 +459,8 @@
             }
           },
           "x-solidcraft-icon": "i/snap.svg",
-          "x-solidcraft-field-order": "declared"
+          "x-solidcraft-field-order": "declared",
+          "additionalProperties": true
         },
         "slots": [
           {

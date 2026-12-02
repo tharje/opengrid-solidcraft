@@ -33,6 +33,127 @@ pub fn sketch(out: &mut Vec<Value>, z: f64, name: &str, items: Vec<Value>) {
     out.push(cmd("sketch.finish", json!({})));
 }
 
+/// Where a part is built: rigid row-major 3x4, from the part's own coordinates to the world's.
+/// The world's own for a part on its own, a picked face's for parts on it.
+#[derive(Debug, Clone, Copy)]
+pub struct Frame(pub [f64; 12]);
+
+impl Frame {
+    pub fn dir(&self, d: [f64; 3]) -> Value {
+        let m = &self.0;
+        json!((0..3).map(|i| r4(m[4 * i] * d[0] + m[4 * i + 1] * d[1] + m[4 * i + 2] * d[2])).collect::<Vec<_>>())
+    }
+
+    pub fn point(&self, p: [f64; 3]) -> Value {
+        let m = &self.0;
+        json!((0..3).map(|i| r4(m[4 * i] * p[0] + m[4 * i + 1] * p[1] + m[4 * i + 2] * p[2] + m[4 * i + 3])).collect::<Vec<_>>())
+    }
+
+    /// A sketch whose plane passes through `origin` along `x` and `y` (the part's own coordinates).
+    pub fn sketch(&self, out: &mut Vec<Value>, name: &str, origin: [f64; 3], x: [f64; 3], y: [f64; 3], items: Vec<Value>) {
+        out.push(cmd("sketch.create", json!({"plane": {"origin": self.point(origin), "x_dir": self.dir(x), "y_dir": self.dir(y)}, "name": name})));
+        out.extend(items);
+        out.push(cmd("sketch.finish", json!({})));
+    }
+
+    /// A sketch across the part at height `z`, drawn in its own x and y.
+    pub fn flat(&self, out: &mut Vec<Value>, name: &str, z: f64, items: Vec<Value>) {
+        self.sketch(out, name, [0.0, 0.0, z], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], items);
+    }
+
+    /// A sketch on an upright plane through `at`, its x along `along`, its y up the part's z.
+    pub fn upright(&self, out: &mut Vec<Value>, name: &str, at: [f64; 2], along: [f64; 2], items: Vec<Value>) {
+        self.sketch(out, name, [at[0], at[1], 0.0], [along[0], along[1], 0.0], [0.0, 0.0, 1.0], items);
+    }
+}
+
+pub const WORLD: [f64; 12] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+
+pub fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+pub fn unit(a: [f64; 3]) -> [f64; 3] {
+    let l = dot(a, a).sqrt();
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+
+/// The axes along a flat face with outward normal `n`, as the face is seen from outside: `v` its
+/// "up" (world Z, or world Y on a face that looks up or down), `u` to the right.
+pub fn face_axes(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let up = if n[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
+    let k = dot(up, n);
+    let v = unit([up[0] - k * n[0], up[1] - k * n[1], up[2] - k * n[2]]);
+    (cross(v, n), v)
+}
+
+/// Points along an edge: a line's ends, or an arc or circle through `mid` in 16 pieces. `plane` is
+/// the normal of the face it bounds, for a circle whose three points don't fix its plane.
+pub fn edge_points(start: [f64; 3], mid: Option<[f64; 3]>, end: [f64; 3], plane: [f64; 3]) -> Vec<[f64; 3]> {
+    let Some(m) = mid else { return vec![start, end] };
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let closed = dot(sub(start, end), sub(start, end)) < 1e-12;
+    // the circle's centre, and its plane's axes
+    let (c, r) = if closed {
+        let c = [(start[0] + m[0]) / 2.0, (start[1] + m[1]) / 2.0, (start[2] + m[2]) / 2.0];
+        (c, dot(sub(start, c), sub(start, c)).sqrt())
+    } else {
+        let (a, b) = (sub(m, start), sub(end, start));
+        let ab = cross(a, b);
+        let l2 = dot(ab, ab);
+        if l2 < 1e-12 {
+            return vec![start, end];
+        }
+        let t = cross(ab, a);
+        let s = cross(b, ab);
+        let k = |x: [f64; 3], f: f64| [x[0] * f, x[1] * f, x[2] * f];
+        let o = [k(t, dot(b, b) / (2.0 * l2)), k(s, dot(a, a) / (2.0 * l2))];
+        let c = [start[0] + o[0][0] + o[1][0], start[1] + o[0][1] + o[1][1], start[2] + o[0][2] + o[1][2]];
+        (c, dot(sub(start, c), sub(start, c)).sqrt())
+    };
+    let e1 = unit(sub(start, c));
+    let turn = cross(sub(start, c), sub(m, c));
+    let nrm = if dot(turn, turn) > 1e-12 { unit(turn) } else { unit(plane) };
+    let e2 = cross(nrm, e1);
+    let ang = |p: [f64; 3]| { let d = sub(p, c); let a = dot(d, e2).atan2(dot(d, e1)); if a < 0.0 { a + std::f64::consts::TAU } else { a } };
+    let sweep = if closed { std::f64::consts::TAU } else { ang(end) };
+    (0..=16).map(|i| {
+        let a = sweep * i as f64 / 16.0;
+        [c[0] + r * (a.cos() * e1[0] + a.sin() * e2[0]), c[1] + r * (a.cos() * e1[1] + a.sin() * e2[1]), c[2] + r * (a.cos() * e1[2] + a.sin() * e2[2])]
+    }).collect()
+}
+
+/// A picked flat face, given its outward normal and its edges as runs of points: the frame that
+/// lies on it (its x and y along the face, `face_axes`, its z out of it, its origin at the lower
+/// left corner of the face's extent), the face's size, and its outline in that frame.
+pub fn face_frame(normal: [f64; 3], edges: &[Vec<[f64; 3]>]) -> Result<([f64; 12], [f64; 2], Vec<[[f64; 2]; 2]>), String> {
+    let pts: Vec<[f64; 3]> = edges.iter().flatten().cloned().collect();
+    if pts.is_empty() || dot(normal, normal) < 0.5 {
+        return Err("pick a flat face".into());
+    }
+    let n = unit(normal);
+    let (u, v) = face_axes(n);
+    let uv = |p: &[f64; 3]| [dot(*p, u), dot(*p, v)];
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for p in &pts {
+        let q = uv(p);
+        for k in 0..2 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    let d = dot(pts[0], n);
+    let t: Vec<f64> = (0..3).map(|i| lo[0] * u[i] + lo[1] * v[i] + d * n[i]).collect();
+    let m = [u[0], v[0], n[0], t[0], u[1], v[1], n[1], t[1], u[2], v[2], n[2], t[2]].map(r4);
+    let local = |p: &[f64; 3]| { let q = uv(p); [r4(q[0] - lo[0]), r4(q[1] - lo[1])] };
+    let outline = edges.iter().flat_map(|e| e.windows(2).map(|w| [local(&w[0]), local(&w[1])]).collect::<Vec<_>>()).collect();
+    Ok((m, [r4(hi[0] - lo[0]), r4(hi[1] - lo[1])], outline))
+}
+
 /// Host calls for a command list: each command, and a progress and a cancel check every 16,
 /// and the look at the design's bodies first.
 pub fn calls(c: &[Value]) -> usize {
@@ -52,7 +173,7 @@ pub fn plan(entry: &str, params: &Value) -> Result<(String, Vec<Value>), String>
         }
         "wall" => {
             let w = wall::parse(params)?;
-            Ok((w.name.clone(), wall::commands(&w)))
+            Ok((w.name.clone(), wall::commands(&w)?))
         }
         "snap" => {
             let o = snap::parse(params)?;
@@ -238,8 +359,12 @@ mod guest {
                 }
             }
             // snaps on a picked face: where they go, worked out from the face
-            if let Some(face) = params.get("face").and_then(|f| f.get(0)).filter(|_| entry == "snap").cloned() {
-                let on = snap_face(&face, &params).map_err(|e| invalid(format!("Face: {e}")))?;
+            if let Some(face) = params.get("face").and_then(|f| f.get(0)).cloned() {
+                let on = match entry.as_str() {
+                    "snap" => snap_face(&face, &params),
+                    "wall" => wall_face(&face),
+                    _ => Ok(Value::Null),
+                }.map_err(|e| invalid(format!("Face: {e}")))?;
                 params["on_face"] = on;
             }
             let (mut body, mut cmds) = plan(&entry, &params).map_err(invalid)?;
@@ -283,8 +408,9 @@ mod guest {
         Ok(r.get("result").cloned().unwrap_or(r))
     }
 
-    /// The snaps' grid and placement for a picked face, and the body to join them to.
-    fn snap_face(face: &Value, params: &Value) -> Result<Value, String> {
+    /// A picked face: its body, its outward normal, and its edges as runs of points.
+    #[allow(clippy::type_complexity)]
+    fn picked_face(face: &Value) -> Result<(String, [f64; 3], Vec<Vec<[f64; 3]>>), String> {
         let body = face["body"].as_str().ok_or("pick a face")?;
         let index = face["index"].as_u64().ok_or("pick a face")?;
         let faces = host("model.faces", json!({"body": body}))?;
@@ -296,18 +422,38 @@ mod guest {
         let normal = v3(&f["plane_normal"]).ok_or("pick a flat face")?;
         let name = f["name"].as_str().unwrap_or_default().to_string();
         let edges = host("model.edges", json!({"body": body}))?;
-        let points: Vec<[f64; 3]> = edges["edges"].as_array().into_iter().flatten()
+        let runs = edges["edges"].as_array().into_iter().flatten()
             .filter(|e| e["name"].as_str().unwrap_or_default().split('|').any(|n| n == name))
-            .flat_map(|e| ["start", "mid", "end"].into_iter().filter_map(|k| v3(&e[k])).collect::<Vec<_>>()).collect();
+            .filter_map(|e| Some(edge_points(v3(&e["start"])?, v3(&e["mid"]), v3(&e["end"])?, normal))).collect();
+        Ok((body.to_string(), normal, runs))
+    }
+
+    /// The snaps' grid and placement for a picked face, and the body to join them to.
+    fn snap_face(face: &Value, params: &Value) -> Result<Value, String> {
+        let (body, normal, runs) = picked_face(face)?;
+        let points: Vec<[f64; 3]> = runs.into_iter().flatten().collect();
         let o = snap::parse(params)?;
         let (grid, matrix) = snap::place_on_face(normal, &points, o.thickness())?;
         let join = params.get("join").and_then(|v| v.as_bool()).unwrap_or(true);
         Ok(json!({"grid": grid, "matrix": matrix, "join": if join { json!(body) } else { Value::Null }}))
     }
 
+    /// A wall on a picked face: the face's frame, size and outline.
+    fn wall_face(face: &Value) -> Result<Value, String> {
+        let (_, normal, runs) = picked_face(face)?;
+        let (matrix, size, outline) = face_frame(normal, &runs)?;
+        Ok(json!({"matrix": matrix, "size": size, "outline": outline}))
+    }
+
     impl DialogGuest for OpenGrid {
         fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
-            let values: Value = serde_json::from_str(&values).unwrap_or(Value::Null);
+            let mut values: Value = serde_json::from_str(&values).unwrap_or(Value::Null);
+            // a picked face sets the wall's size: worked out here too, best effort
+            if entry == "wall" {
+                if let Some(on) = values.get("face").and_then(|f| f.get(0)).cloned().and_then(|f| wall_face(&f).ok()) {
+                    values["on_face"] = on;
+                }
+            }
             Ok(dialog(&entry, &values).to_string())
         }
     }
@@ -352,6 +498,23 @@ mod tests {
         assert!(dialog("wall", &json!({"wall_width": 300}))["wall_height"]["hint"].as_str().unwrap().starts_with("10 x 10 tiles"));
         let p = preview_params(&json!({"screw_holes": "Every node", "width": 3}));
         assert_eq!((p["screw_holes"].as_str(), p["connectors"].as_str(), p["width"].as_u64()), (Some("None"), Some("None"), Some(3)));
+    }
+
+    #[test]
+    fn faces_and_edges() {
+        // a quarter circle in the XY plane, and a full one
+        let q = edge_points([10.0, 0.0, 0.0], Some([7.0710678, 7.0710678, 0.0]), [0.0, 10.0, 0.0], [0.0, 0.0, 1.0]);
+        assert_eq!(q.len(), 17);
+        assert!((q[8][0] - 7.0710678).abs() < 1e-6 && (q[16][1] - 10.0).abs() < 1e-9);
+        let c = edge_points([10.0, 0.0, 0.0], Some([-10.0, 0.0, 0.0]), [10.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
+        assert!((c[8][0] + 10.0).abs() < 1e-9);
+        // the front of a box, at y = 0, looking towards -Y: x runs right along +X, z up
+        let e = vec![vec![[0.0, 0.0, 0.0], [100.0, 0.0, 0.0]], vec![[100.0, 0.0, 0.0], [100.0, 0.0, 60.0]],
+            vec![[100.0, 0.0, 60.0], [0.0, 0.0, 60.0]], vec![[0.0, 0.0, 60.0], [0.0, 0.0, 0.0]]];
+        let (m, size, outline) = face_frame([0.0, -1.0, 0.0], &e).unwrap();
+        assert_eq!(size, [100.0, 60.0]);
+        assert_eq!(m, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(outline[1], [[100.0, 0.0], [100.0, 60.0]]);
     }
 
     #[test]

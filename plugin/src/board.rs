@@ -5,7 +5,7 @@
 //! (Apache 2.0) builds it: `og_openGridTileAp1` for the tile, `og_connector_cutout_delete_tool`
 //! for the connector slots, `screw_hole_cut` for the holes.
 
-use crate::{cmd, r4, sketch};
+use crate::{cmd, r4, Frame, WORLD};
 use serde_json::{json, Map, Value};
 
 /// Grid size (mm).
@@ -165,7 +165,11 @@ pub struct Options {
     pub solid_back: bool,
     /// Outer corners left square: where the board meets others in a wall.
     pub keep_corners: Vec<(i64, i64)>,
+    /// Edge nodes left without a slot: on a wall's own outer edge.
+    pub no_slots: Vec<(i64, i64)>,
     pub origin: [f64; 2],
+    /// Where the board is built: the world, or a picked face (see `Frame`).
+    pub frame: [f64; 12],
     pub name: String,
 }
 
@@ -225,7 +229,7 @@ impl Options {
     /// The edge nodes that get a connector slot, and the side of the board each is on.
     pub fn slot_nodes(&self) -> Vec<(i64, i64, Side)> {
         self.nodes().filter_map(|(i, j, k)| match k {
-            Node::Edge(s) if self.slots[s as usize] => Some((i, j, s)),
+            Node::Edge(s) if self.slots[s as usize] && !self.no_slots.contains(&(i, j)) => Some((i, j, s)),
             _ => None,
         }).collect()
     }
@@ -237,7 +241,7 @@ impl Options {
         self.nodes().filter(|&(i, j, k)| match (self.chamfers, k) {
             (Chamfers::None, _) => false,
             (_, Node::Outer) => !self.keep_corners.contains(&(i, j)),
-            (Chamfers::Everywhere, Node::Edge(s)) => !self.slots[s as usize],
+            (Chamfers::Everywhere, Node::Edge(s)) => !self.slots[s as usize] || self.no_slots.contains(&(i, j)),
             (Chamfers::Everywhere, Node::Full) => !holes.contains(&(i, j)),
             _ => false,
         }).map(|(i, j, _)| (i, j)).collect()
@@ -355,7 +359,8 @@ pub fn parse(params: &Value) -> Result<Options, String> {
         s if s.chars().count() > 60 => return Err("title is too long (at most 60 characters)".into()),
         s => s.to_string(),
     };
-    let o = Options { nx, ny, kind, leave_out, holes, screw, chamfers, slots, solid_back, keep_corners: vec![], origin: get_origin(p)?, name };
+    let o = Options { nx, ny, kind, leave_out, holes, screw, chamfers, slots, solid_back, keep_corners: vec![], no_slots: vec![],
+        origin: get_origin(p)?, frame: WORLD, name };
     check(&o)?;
     Ok(o)
 }
@@ -468,7 +473,7 @@ fn opening(o: [f64; 2], w: f64, c: f64) -> Value {
 /// The same tool at several places on the grid: built once at the first, copied to every
 /// place of the rectangle they span with one pattern, and the copies not wanted removed. The
 /// names of the tools, in the order of `at`.
-fn tools_at(out: &mut Vec<Value>, name: &str, at: &[(i64, i64)], make: impl FnOnce(&mut Vec<Value>, (i64, i64))) -> Vec<String> {
+fn tools_at(out: &mut Vec<Value>, f: &Frame, name: &str, at: &[(i64, i64)], make: impl FnOnce(&mut Vec<Value>, (i64, i64))) -> Vec<String> {
     if at.is_empty() {
         return vec![];
     }
@@ -485,13 +490,13 @@ fn tools_at(out: &mut Vec<Value>, name: &str, at: &[(i64, i64)], make: impl FnOn
     if n1 * n2 > 1 {
         let mut p = json!({"bodies": [name], "save": key});
         if n1 > 1 {
-            p["dir1"] = json!([1, 0, 0]);
+            p["dir1"] = f.dir([1.0, 0.0, 0.0]);
             p["count1"] = json!(n1);
             p["spacing1"] = json!(TILE);
         }
         if n2 > 1 {
             let (d, c, s) = if n1 > 1 { ("dir2", "count2", "spacing2") } else { ("dir1", "count1", "spacing1") };
-            p[d] = json!([0, 1, 0]);
+            p[d] = f.dir([0.0, 1.0, 0.0]);
             p[c] = json!(n2);
             p[s] = json!(TILE);
         }
@@ -517,52 +522,58 @@ pub fn commands(o: &Options) -> Vec<Value> {
     let sec = o.kind.sections();
     let node_xy = |i: i64, j: i64| [x0 + i as f64 * TILE, y0 + j as f64 * TILE];
 
-    out.push(cmd("solid.box", json!({"corner": [r4(x0), r4(y0), 0.0], "length": TILE, "width": TILE, "height": r4(h), "body_name": b})));
+    let f = Frame(o.frame);
+    let square = |x: f64, y: f64| cmd("sketch.line", json!({"points": [[r4(x), r4(y)], [r4(x + TILE), r4(y)],
+        [r4(x + TILE), r4(y + TILE)], [r4(x), r4(y + TILE)]], "closed": true}));
+    f.flat(&mut out, &n("Tile"), 0.0, vec![square(x0, y0)]);
+    out.push(cmd("solid.extrude", json!({"sketch": n("Tile"), "distance": r4(h), "operation": "new", "body_name": b})));
     for (i, &(z, w, c)) in sec.iter().enumerate() {
-        sketch(&mut out, back + z, &n(&format!("Opening {}", i + 1)), vec![opening([x0, y0], w, c)]);
+        f.flat(&mut out, &n(&format!("Opening {}", i + 1)), back + z, vec![opening([x0, y0], w, c)]);
     }
     for i in 0..sec.len() - 1 {
         out.push(cmd("solid.loft", json!({"sections": [{"sketch": n(&format!("Opening {}", i + 1))},
             {"sketch": n(&format!("Opening {}", i + 2))}], "operation": "cut", "targets": [b]})));
     }
-    let copies = |body: &str, dir: [i32; 3], count: u32, save: &str| cmd("solid.pattern.rectangular",
-        json!({"bodies": [body], "dir1": dir, "count1": count, "spacing1": TILE, "save": save}));
+    let copies = |body: &str, dir: [f64; 3], count: u32, save: &str| cmd("solid.pattern.rectangular",
+        json!({"bodies": [body], "dir1": f.dir(dir), "count1": count, "spacing1": TILE, "save": save}));
     if o.nx > 1 {
-        out.push(copies(b, [1, 0, 0], o.nx, "tiles"));
+        out.push(copies(b, [1.0, 0.0, 0.0], o.nx, "tiles"));
         out.push(cmd("solid.combine", json!({"target": b, "tools": ["@tiles:*"], "operation": "join"})));
     }
     if o.ny > 1 {
-        out.push(copies(b, [0, 1, 0], o.ny, "rows"));
+        out.push(copies(b, [0.0, 1.0, 0.0], o.ny, "rows"));
         out.push(cmd("solid.combine", json!({"target": b, "tools": ["@rows:*"], "operation": "join"})));
     }
 
     let mut tools = vec![];
     let cells: Vec<(i64, i64)> = o.leave_out.iter().map(|c| (c[0] as i64 - 1, c[1] as i64 - 1)).collect();
     let gone = n("Tiles left out");
-    tools.extend(tools_at(&mut out, &gone, &cells, |out, (c, r)| {
+    tools.extend(tools_at(&mut out, &f, &gone, &cells, |out, (c, r)| {
         let [x, y] = node_xy(c, r);
-        out.push(cmd("solid.box", json!({"corner": [r4(x), r4(y), 0.0], "length": TILE, "width": TILE, "height": r4(h),
-            "operation": "new", "body_name": gone})));
+        f.flat(out, &gone, 0.0, vec![square(x, y)]);
+        out.push(cmd("solid.extrude", json!({"sketch": gone, "distance": r4(h), "operation": "new", "body_name": gone})));
     }));
 
     let s = o.screw;
     let hole = n("Screw holes");
-    tools.extend(tools_at(&mut out, &hole, &o.hole_nodes(), |out, (i, j)| {
+    let up = f.dir([0.0, 0.0, 1.0]);
+    tools.extend(tools_at(&mut out, &f, &hole, &o.hole_nodes(), |out, (i, j)| {
         let [x, y] = node_xy(i, j);
-        let (x, y) = (r4(x), r4(y));
         // the head sits `inset` below the face, on a 90° countersink down to the shank
-        out.push(cmd("solid.cylinder", json!({"diameter": s.head, "height": s.inset, "base": [x, y, r4(h - s.inset)],
+        let head = f.point([x, y, h - s.inset]);
+        out.push(cmd("solid.cylinder", json!({"diameter": s.head, "height": s.inset, "base": head, "axis": up,
             "operation": "new", "body_name": hole})));
         out.push(cmd("solid.cone", json!({"diameter": s.head, "top_diameter": s.d, "height": -r4((s.head - s.d) / 2.0),
-            "base": [x, y, r4(h - s.inset)], "operation": "join", "targets": [hole]})));
-        out.push(cmd("solid.cylinder", json!({"diameter": s.d, "height": r4(h), "base": [x, y, 0.0], "operation": "join", "targets": [hole]})));
+            "base": head, "axis": up, "operation": "join", "targets": [hole]})));
+        out.push(cmd("solid.cylinder", json!({"diameter": s.d, "height": r4(h), "base": f.point([x, y, 0.0]), "axis": up,
+            "operation": "join", "targets": [hole]})));
     }));
 
     let corner = n("Cut corners");
-    tools.extend(tools_at(&mut out, &corner, &o.chamfer_nodes(), |out, (i, j)| {
+    tools.extend(tools_at(&mut out, &f, &corner, &o.chamfer_nodes(), |out, (i, j)| {
         let [x, y] = node_xy(i, j);
         let k = CORNER_CUT;
-        sketch(out, 0.0, &corner, vec![cmd("sketch.line", json!({"points": [[r4(x - k), r4(y)], [r4(x), r4(y - k)],
+        f.flat(out, &corner, 0.0, vec![cmd("sketch.line", json!({"points": [[r4(x - k), r4(y)], [r4(x), r4(y - k)],
             [r4(x + k), r4(y)], [r4(x), r4(y + k)]], "closed": true}))]);
         out.push(cmd("solid.extrude", json!({"sketch": corner, "distance": r4(h), "operation": "new", "body_name": corner})));
     }));
@@ -571,10 +582,10 @@ pub fn commands(o: &Options) -> Vec<Value> {
     for side in SIDES {
         let at: Vec<(i64, i64)> = slots.iter().filter(|s| s.2 == side).map(|s| (s.0, s.1)).collect();
         let name = n(&format!("Connector slots {}", ["front", "back", "left", "right"][side as usize]));
-        tools.extend(tools_at(&mut out, &name, &at, |out, (i, j)| {
+        tools.extend(tools_at(&mut out, &f, &name, &at, |out, (i, j)| {
             for (k, z) in o.kind.slot_heights().into_iter().enumerate() {
                 let sk = if k == 0 { name.clone() } else { format!("{name} {}", k + 1) };
-                sketch(out, back + z, &sk, slot_items(node_xy(i, j), side));
+                f.flat(out, &sk, back + z, slot_items(node_xy(i, j), side));
                 let op = if k == 0 { json!({"operation": "new", "body_name": name}) } else { json!({"operation": "join", "targets": [name]}) };
                 let mut p = json!({"sketch": sk, "distance": SLOT_H, "direction": "symmetric"});
                 p.as_object_mut().unwrap().extend(op.as_object().unwrap().clone());
@@ -665,7 +676,7 @@ mod tests {
     #[test]
     fn tools_are_built_once_and_copied() {
         let mut out = vec![];
-        let names = tools_at(&mut out, "T", &[(1, 1), (3, 1), (1, 3)], |out, _| out.push(cmd("solid.box", json!({}))));
+        let names = tools_at(&mut out, &Frame(WORLD), "T", &[(1, 1), (3, 1), (1, 3)], |out, _| out.push(cmd("solid.box", json!({}))));
         // a 3x3 pattern; copies column by column: (1,2) (1,3) (2,1) (2,2) (2,3) (3,1) (3,2) (3,3)
         assert_eq!(names, vec!["T", "@T#:5", "@T#:1"]);
         assert_eq!(out[1]["params"]["count1"], 3);
@@ -673,8 +684,8 @@ mod tests {
         assert_eq!(out[2]["params"]["bodies"].as_array().unwrap().len(), 6);
         // along Y only: one direction
         let mut out = vec![];
-        assert_eq!(tools_at(&mut out, "T", &[(0, 1), (0, 2)], |_, _| {}), vec!["T", "@T#:0"]);
-        assert_eq!(out[0]["params"]["dir1"], json!([0, 1, 0]));
+        assert_eq!(tools_at(&mut out, &Frame(WORLD), "T", &[(0, 1), (0, 2)], |_, _| {}), vec!["T", "@T#:0"]);
+        assert_eq!(out[0]["params"]["dir1"], json!([0.0, 1.0, 0.0]));
     }
 
     #[test]

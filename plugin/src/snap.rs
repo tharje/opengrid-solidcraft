@@ -9,7 +9,7 @@
 //! and carries the accessory; the back goes into the board first.
 
 use crate::board::{get_choice, Screw, SCREWS};
-use crate::{cmd, r4};
+use crate::{cmd, dot, face_axes, r4, unit, Frame, WORLD};
 use serde_json::{json, Map, Value};
 
 pub const WIDTH: f64 = 24.8;
@@ -69,19 +69,6 @@ pub struct OnFace {
     pub join: Option<String>,
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-fn unit(a: [f64; 3]) -> [f64; 3] {
-    let l = dot(a, a).sqrt();
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-
 /// Snaps on a flat face with outward `normal`, whose outline passes through `points`: as many
 /// as fit on the 28 mm grid (at least one), centred on it, their sides along the face's own
 /// "up" (world Z, or world Y on a face that looks up or down).
@@ -90,10 +77,9 @@ pub fn place_on_face(normal: [f64; 3], points: &[[f64; 3]], thickness: f64) -> R
         return Err("pick a flat face".into());
     }
     let n = unit(normal);
-    let up = if n[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
-    let k = dot(up, n);
-    let v = unit([up[0] - k * n[0], up[1] - k * n[1], up[2] - k * n[2]]);
-    let u = cross(v, [-n[0], -n[1], -n[2]]);
+    // the snaps' z runs into the face, so their x runs the other way to the face's right
+    let (right, v) = face_axes(n);
+    let u = [-right[0], -right[1], -right[2]];
     let span = |e: [f64; 3]| {
         let d: Vec<f64> = points.iter().map(|p| dot(*p, e)).collect();
         (d.iter().cloned().fold(f64::MAX, f64::min), d.iter().cloned().fold(f64::MIN, f64::max))
@@ -164,41 +150,6 @@ pub fn parse(params: &Value) -> Result<Options, String> {
     Ok(o)
 }
 
-/// Where the snaps are built: rigid row-major 3x4, from the snaps' own coordinates (front at
-/// z = thickness) to the world's. The world's own for snaps on their own, a face's for snaps on it.
-#[derive(Debug, Clone, Copy)]
-struct Frame([f64; 12]);
-
-impl Frame {
-    fn dir(&self, d: [f64; 3]) -> Value {
-        let m = &self.0;
-        json!((0..3).map(|i| r4(m[4 * i] * d[0] + m[4 * i + 1] * d[1] + m[4 * i + 2] * d[2])).collect::<Vec<_>>())
-    }
-
-    fn point(&self, p: [f64; 3]) -> Value {
-        let m = &self.0;
-        json!((0..3).map(|i| r4(m[4 * i] * p[0] + m[4 * i + 1] * p[1] + m[4 * i + 2] * p[2] + m[4 * i + 3])).collect::<Vec<_>>())
-    }
-
-    /// A sketch whose plane passes through `origin` along `x` and `y` (the snaps' own coordinates).
-    fn sketch(&self, out: &mut Vec<Value>, name: &str, origin: [f64; 3], x: [f64; 3], y: [f64; 3], items: Vec<Value>) {
-        out.push(cmd("sketch.create", json!({"plane": {"origin": self.point(origin), "x_dir": self.dir(x), "y_dir": self.dir(y)}, "name": name})));
-        out.extend(items);
-        out.push(cmd("sketch.finish", json!({})));
-    }
-
-    /// A sketch across the snap at height `z`, drawn in the snaps' own x and y.
-    fn flat(&self, out: &mut Vec<Value>, name: &str, z: f64, items: Vec<Value>) {
-        self.sketch(out, name, [0.0, 0.0, z], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], items);
-    }
-
-    /// A sketch on an upright plane through `at`, its x along `along`, its y up the snap.
-    fn upright(&self, out: &mut Vec<Value>, name: &str, at: [f64; 2], along: [f64; 2], items: Vec<Value>) {
-        self.sketch(out, name, [at[0], at[1], 0.0], [along[0], along[1], 0.0], [0.0, 0.0, 1.0], items);
-    }
-}
-
-const WORLD: [f64; 12] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
 
 fn rect(u0: f64, v0: f64, u1: f64, v1: f64) -> Value {
     cmd("sketch.line", json!({"points": [[r4(u0), r4(v0)], [r4(u1), r4(v0)], [r4(u1), r4(v1)], [r4(u0), r4(v1)]], "closed": true}))
