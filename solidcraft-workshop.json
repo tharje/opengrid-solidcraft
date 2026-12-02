@@ -6,7 +6,7 @@
   "version": "0.4.0",
   "licence": "MIT",
   "min_app_version": "0.53.0",
-  "summary": "openGrid on the 28 mm grid: boards of any shape (Full, Lite, Heavy) with connector slots and screw holes, a wall split into printable boards, connectors and snaps, also on your own model's face.",
+  "summary": "openGrid boards of any shape (Full, Lite, Heavy) with connector slots and screw holes, walls split to fit your printer, connectors and snaps.",
   "category": "generators",
   "tags": [
     "opengrid",
