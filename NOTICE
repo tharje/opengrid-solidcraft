@@ -2,7 +2,9 @@ plugin/wit/plugin.wit is the plugin interface (WIT package craft:plugin@0.1.0) p
 SolidCraft, https://github.com/tangency-labs/solidcraft, under the Apache License 2.0. It is
 included unchanged so the plugin can be built.
 
-The board geometry follows openGrid by David D (https://www.printables.com/@DavidD), licensed
-under Creative Commons Attribution 4.0 (CC BY 4.0). Its dimensions were taken from the openGrid
-generator in openGrid-Studio (https://github.com/ClassicOldSong/openGrid-Studio, Apache License
-2.0). No code or model files from either are included.
+The geometry follows openGrid by David D (https://www.printables.com/@DavidD), licensed under
+Creative Commons Attribution 4.0 (CC BY 4.0). The board's, connector slot's and screw holes'
+dimensions were taken from the openGrid generator in openGrid-Studio
+(https://github.com/ClassicOldSong/openGrid-Studio, Apache License 2.0), the snap's from mitufy's
+openGrid snap library (https://github.com/mitufy/opengrid-projects, CC BY 4.0). No code or model
+files from any of them are included.

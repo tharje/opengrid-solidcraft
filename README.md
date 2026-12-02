@@ -1,96 +1,138 @@
 # openGrid for SolidCraft
 
-A [SolidCraft](https://github.com/tangency-labs/solidcraft) plugin that makes
-[openGrid](https://www.printables.com/model/1214361-opengrid-walldesk-mounting-framework-and-ecosystem) boards:
-the open wall and desk mounting system on a 28 mm grid. Choose the size, Full or Lite, and where the
-screw holes go, and it builds the board as ordinary SolidCraft features (sketches, lofts, patterns and
-combines) that you can edit like anything you drew yourself. They go in one folder in the History bar,
-named like the board.
+A [SolidCraft](https://github.com/tangency-labs/solidcraft) plugin for
+[openGrid](https://www.printables.com/model/1214361-opengrid-walldesk-mounting-framework-and-ecosystem),
+the open wall and desk mounting system on a 28 mm grid. It makes boards of any shape, a whole wall
+of boards that fit your printer, the connectors that join them, and snaps, also straight onto the
+back of your own model. Everything is built as ordinary SolidCraft features (sketches, extrudes,
+lofts, patterns and combines) that you can edit like anything you drew yourself, in one folder in
+the History bar.
 
-| A 4x4 Full board | A 5x3 Lite board with screw holes |
+| A 4x4 Full board | A Lite board with a solid back and corner screw holes |
 |---|---|
 | ![Full board](docs/images/board-full.png) | ![Lite board](docs/images/board-lite.png) |
 
-| The form in SolidCraft | The opening, cut through |
+| An L-shaped board | A Heavy board |
 |---|---|
-| ![Form](docs/images/dialog.png) | ![Cross-section](docs/images/section.png) |
+| ![L-shaped board](docs/images/board-shape.png) | ![Heavy board](docs/images/board-heavy.png) |
 
-## What it makes
-- **Full** boards, 6.8 mm thick: the same front and back, for every openGrid snap. Mount them with
-  openGrid's mounting snaps, or with screw holes.
-- **Lite** boards, 4 mm thick: the front of a Full board with a flat back, screwed straight to the wall.
-- **Screw holes** where the grid lines cross, on every node, every 2nd or every 3rd (never on the
-  edge): countersunk for 4 mm wood screws, the head 1 mm below the face.
-- The board's four outer corners cut off, as openGrid's are (can be turned off).
-- Any size from 1x1 to 100 tiles, as long as it builds in time (see below).
+| A wall of two boards and their connectors | Snaps on the back of a box |
+|---|---|
+| ![Wall](docs/images/wall.png) | ![Snaps on a face](docs/images/snaps-on-face.png) |
 
-The tile follows openGrid's dimensions: a 25 mm opening that widens to 26.4 mm inside, 45° chamfers
-at both faces and a corner block in each corner, so openGrid snaps and accessories fit.
-
-> Status: early (0.3.1), not printed yet: please report how snaps fit. Tested with SolidCraft 0.43.0,
-> 0.44.1 and 0.45.0 on Linux. On macOS, use SolidCraft 0.43 or newer: 0.41 and 0.42 crash there when any
-> plugin runs ([SolidCraft issue #16698](https://github.com/tangency-labs/solidcraft/issues/16698),
-> fixed in 0.43).
+> Status: 0.4.0, needs SolidCraft 0.53 or newer. Tested with `solidcraft-cli plugin test` and in
+> the desktop app on Linux. The boards and the snap follow openGrid's dimensions (the snap's volume
+> is within 0.4 mm³ of openGrid's own bare snap), but the connector's fit has not been printed yet:
+> please report how it fits, and use its clearance setting meanwhile.
 
 ## Install
-Download `opengrid-0.3.1.zip` from the [latest release](../../releases/latest), then in SolidCraft:
-**Plugins › Install plugin…** and pick the zip. Run it from **Plugins › openGrid board**, or its
-**Board** button in the ribbon (with its own icon from SolidCraft 0.44).
+Download `opengrid-0.4.0.zip` from the [latest release](../../releases/latest), then in SolidCraft:
+**Plugins › Install plugin…** and pick the zip. It adds four buttons to the ribbon: **Board**,
+**Wall**, **Connectors** and **Snap** (also under **Plugins** in the menu).
 
-## Big boards take time
-SolidCraft gives a plugin 30 seconds, and every change to a big body takes it a while. The plugin
-builds one tile, copies it into a row and the row into a board, and cuts screw holes into blocks of
-rows before they are joined, but a large board with many holes still takes long. Measured in the
-desktop app on Linux:
+For SolidCraft 0.43 to 0.52, use [0.3.1](../../releases/tag/v0.3.1): Full and Lite rectangles with
+screw holes.
 
-| Board | Time |
-|---|---|
-| Full 8x8, no screw holes | 13 s |
-| Full 10x10, no screw holes | 20 s |
-| Lite 8x8, holes every 2nd node | 14 s |
-| Lite 10x10, holes every 2nd node | 19 s |
-| Full 8x8, holes every 2nd node | 20 s |
-| Full 6x6, holes on every node | 26 s |
+## Board
+One board, Full, Lite or Heavy:
+- **Full**, 6.8 mm: the same front and back, for every openGrid snap. Mount it with openGrid's
+  mounting snaps, or with screw holes.
+- **Lite**, 4 mm: the front of a Full board with a flat back, screwed or stuck to the wall.
+  **Solid back** adds 0.6 mm under it for double-sided tape.
+- **Heavy**, 13.8 mm: two Full boards back to back, for a board that stands free or hangs from its
+  side, with snaps on both faces.
 
-The plugin estimates the time before it starts, and says so if a board would take too long: make it
-smaller, use fewer screw holes, or a Lite board. A wall of boards prints better as several boards anyway.
+**Leave out tiles** makes L, T, U or other shapes: give the tiles as column-row, counted from 1 at
+the front left, e.g. `3-3, 4-3, 3-4, 4-4`. The outer corners of the shape are cut, its edges get
+connector slots, and screw holes go only where four tiles meet. Tiles that would touch only at a
+corner, or a shape in pieces, are refused.
 
-## Parameters
-| Key | Form | Default |
-|---|---|---|
-| `width`, `height` | Width and Height in tiles of 28 mm (at most 100 tiles) | 4, 4 |
-| `board` | Board: "Full" or "Lite" | Full |
-| `screw_holes` | Screw holes: "None", "Every node", "Every 2nd node", "Every 3rd node" | None |
-| `corner_chamfers` | Cut corners | true |
-| `position_x`, `position_y` | Corner of the board (mm) | 0 |
-| `title` | Body name | openGrid and the size |
+**Connector slots** in the edges take openGrid's connectors, to join boards side by side: on all
+sides, left and right, front and back, or none. They sit where the grid lines meet the edge,
+halfway through a Full board and 1 mm under the face of a Lite one.
 
-From a script, inspect the package to get its approval hash, then run the `board` entry:
+**Screw holes**, countersunk, go where the grid lines cross inside the board: near each outer
+corner, on every node, or every 2nd or 3rd. **Screw** picks the size: 3, 3.5 or 4 mm wood screws,
+M3 or M4 countersunk.
+
+**Cut corners**: the board's outer corners cut off as openGrid's are, or **Everywhere**, also a
+diamond at every node without a screw hole and a notch at every edge node without a slot.
+
+The form shows the board's outside size as you change it, and the live preview leaves out the slots
+and screw holes, which take the longest.
+
+![The board form](docs/images/dialog.png)
+
+## Wall
+Give the width and height to fill and the biggest board your printer takes (a 256 mm bed takes
+9 tiles, 252 mm). The wall is split into boards as even as can be, each named after its column and
+row (`openGrid wall 2-1`), laid out with 5 mm between them. Only the edges where boards meet get
+connector slots, and only the wall's own four corners are cut. **Make the connectors** adds the
+connectors that join them, in rows in front of the wall. The form says how many tiles, boards and
+connectors it will be. A big wall can take a few minutes: it runs as a long job, with its progress
+at the bottom right.
+
+## Connectors
+The small pegs that join two boards edge to edge: each half fits a slot, with a waist that clicks
+past the slot's neck. **Clearance** makes them smaller on every side (0.1 mm by default): more if
+they are too tight to push in, less if they are loose.
+
+![A connector in a slot, cut through the middle of the board](docs/images/section.png)
+
+## Snap
+openGrid's snap, which clicks into a board's opening:
+- **Bare**: a base to model your own accessory on. Its front face is flat and sits flush with the
+  board; build on that.
+- **Mounting**: with a countersunk screw hole, to screw a Full board to the wall through it.
+
+**For board**: Full (6.8 mm) or Lite (3.4 mm, which also fits a Full board from the front).
+
+**On a face**: click a flat face on the back of your own model, and bare snaps fill it on the 28 mm
+grid, as many as fit, centred, their backs standing out of it. **Join to the model** joins them to
+the body the face is on, so any box, shelf or holder you draw can hang on openGrid.
+
+![A bare snap](docs/images/snap.png)
+
+## From a script
+Inspect the package to get its approval hash, then run an entry:
 
 ```json
 {"commands": [
   {"command": "plugin.run", "params": {
     "path": "/path/to/plugins/opengrid", "approval": "<hash from plugin.inspect>", "entry": "board",
-    "params": {"width": 6, "height": 4, "board": "Lite", "screw_holes": "Every 2nd node"}}}
+    "params": {"width": 6, "height": 4, "board": "Lite", "screw_holes": "Every 2nd node", "leave_out": "6-4"}}}
 ]}
 ```
 
+| Entry | Keys |
+|---|---|
+| `board` | `width`, `height` (tiles, 1 to 20), `board` (`Full`, `Lite`, `Heavy`), `leave_out`, `connectors` (`All sides`, `Left and right`, `Front and back`, `None`), `screw_holes` (`None`, `Corners`, `Every node`, `Every 2nd node`, `Every 3rd node`), `screw`, `chamfers` (`Corners`, `Everywhere`, `None`), `solid_back`, `position_x`, `position_y`, `title` |
+| `wall` | `wall_width`, `wall_height`, `max_board` (mm), `board`, `screw_holes`, `screw`, `chamfers`, `solid_back`, `make_connectors`, `clearance`, `position_x`, `position_y`, `title` |
+| `connector` | `count`, `clearance` (mm), `position_x`, `position_y`, `title` |
+| `snap` | `snap` (`Bare`, `Mounting`), `board` (`Full`, `Lite`), `screw`, `face`, `join`, `count`, `position_x`, `position_y`, `title` |
+
+Scripts written for 0.3 still work: `corner_chamfers: false` is `chamfers: "None"`. A board made
+with `connectors: "None"` is the same as 0.3 made it.
+
 ## Not yet
-- The connector slots on the edges of Full boards, for joining boards side by side.
-- Snaps and accessories.
+- Directional and lock snaps, and snaps with threads for screws.
+- Accessories: hooks, shelves, holders.
 
 ## Build
 Needs Rust with the `wasm32-unknown-unknown` target and `wasm-tools`. `./build.sh` runs the tests,
-builds the WebAssembly component and writes `package/opengrid-<version>.zip`.
+builds the WebAssembly component and writes `package/opengrid-<version>.zip`. `cargo run --example
+plan -- board '{"width": 2}'` prints an entry's commands.
 
-`package/opengrid/tests/` holds test cases for SolidCraft 0.45 and later. `solidcraft-cli plugin test package/opengrid` runs each one on the real host and checks the body count and volume. The tests are left out of the zip.
+`package/opengrid/tests/` holds test cases: `solidcraft-cli plugin test package/opengrid` runs each
+one on the real host and checks the body count and volume. The tests are left out of the zip.
 
 ## Credits and licence
-openGrid is by [David D](https://www.printables.com/@DavidD), released under CC BY 4.0. The tile's
-dimensions here come from the openGrid generator in
+openGrid is by [David D](https://www.printables.com/@DavidD), released under CC BY 4.0. The board's
+dimensions, its connector slot and its screw holes come from the openGrid generator in
 [openGrid-Studio](https://github.com/ClassicOldSong/openGrid-Studio) (Apache 2.0), which credits
-David D, Hands on Katie and her community, Pedro Leite and mitufy. This plugin is not made or endorsed
-by them.
+David D, Hands on Katie and her community, Pedro Leite and mitufy. The snap's dimensions come from
+[mitufy's openGrid snap library](https://github.com/mitufy/opengrid-projects) (CC BY 4.0). This
+plugin is not made or endorsed by them.
 
 The plugin's code is MIT, see [LICENSE](LICENSE). The plugin interface in `plugin/wit/` is
 SolidCraft's (Apache 2.0), see [NOTICE](NOTICE).

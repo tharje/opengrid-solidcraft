@@ -3,17 +3,49 @@
   "id": "opengrid",
   "name": "openGrid",
   "kind": "plugin",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "licence": "MIT",
-  "min_app_version": "0.43.0",
-  "summary": "openGrid wall and desk boards on the 28 mm grid, Full or Lite, with screw holes and cut corners, as editable features.",
+  "min_app_version": "0.53.0",
+  "summary": "openGrid on the 28 mm grid: boards of any shape (Full, Lite, Heavy) with connector slots and screw holes, a wall split into printable boards, connectors and snaps, also on your own model's face.",
   "category": "generators",
-  "tags": ["opengrid", "wall", "organizer", "storage", "board"],
-  "permissions": ["commands:model", "commands:sketch", "commands:solid", "commands:timeline"],
+  "tags": [
+    "opengrid",
+    "wall",
+    "organizer",
+    "storage",
+    "board",
+    "snap"
+  ],
+  "permissions": [
+    "commands:model",
+    "commands:sketch",
+    "commands:solid",
+    "commands:timeline"
+  ],
   "files": [
-    { "asset": "opengrid-0.3.1.zip", "role": "package" },
-    { "path": "docs/images/board-full.png", "role": "image" },
-    { "path": "docs/images/board-lite.png", "role": "image" },
-    { "path": "docs/images/dialog.png", "role": "image" }
+    {
+      "asset": "opengrid-0.4.0.zip",
+      "role": "package"
+    },
+    {
+      "path": "docs/images/board-full.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/images/board-shape.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/images/wall.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/images/snaps-on-face.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/images/dialog.png",
+      "role": "image"
+    }
   ]
 }
