@@ -1,0 +1,16 @@
+{
+  "entry": "snap",
+  "params": {
+    "snap": "Mounting",
+    "screw": "4 mm wood screw"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 3578.826
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

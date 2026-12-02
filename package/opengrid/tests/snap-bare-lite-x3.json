@@ -1,0 +1,16 @@
+{
+  "entry": "snap",
+  "params": {
+    "board": "Lite",
+    "count": 3
+  },
+  "expect": {
+    "model": {
+      "body_count": 3,
+      "total": {
+        "volume_mm3": 5638.635
+      }
+    },
+    "tolerance": 0.0001
+  }
+}

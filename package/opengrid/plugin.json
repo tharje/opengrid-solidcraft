@@ -341,6 +341,103 @@
             "name": "Connectors"
           }
         ]
+      },
+      {
+        "name": "snap",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "snap": {
+              "type": "string",
+              "title": "Snap",
+              "description": "Bare: a base to model your own accessory on, its front face flat. Mounting: with a countersunk screw hole, to screw a Full board to the wall through it",
+              "enum": [
+                "Bare",
+                "Mounting"
+              ],
+              "default": "Bare"
+            },
+            "board": {
+              "type": "string",
+              "title": "For board",
+              "description": "Full: 6.8 mm thick. Lite: 3.4 mm, fits Lite boards and, from the front, Full ones too",
+              "enum": [
+                "Full",
+                "Lite"
+              ],
+              "default": "Full"
+            },
+            "screw": {
+              "type": "string",
+              "title": "Screw",
+              "description": "Mounting snaps: the screw the hole is for",
+              "enum": [
+                "4 mm wood screw",
+                "3.5 mm wood screw",
+                "3 mm wood screw",
+                "M4 countersunk",
+                "M3 countersunk"
+              ],
+              "default": "4 mm wood screw"
+            },
+            "count": {
+              "type": "integer",
+              "title": "Snaps",
+              "description": "How many, in rows of ten",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 1
+            },
+            "face": {
+              "type": "array",
+              "title": "On a face",
+              "description": "Click a flat face on the back of your own model: bare snaps fill it on the 28 mm grid, their backs standing out of it, so it hangs on openGrid. Overrides Snaps and position",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              }
+            },
+            "join": {
+              "type": "boolean",
+              "title": "Join to the model",
+              "description": "With a face picked: join the snaps to the body the face is on",
+              "default": true
+            },
+            "position_x": {
+              "type": "number",
+              "title": "Position X",
+              "default": 0,
+              "unit": "mm"
+            },
+            "position_y": {
+              "type": "number",
+              "title": "Position Y",
+              "default": 0,
+              "unit": "mm"
+            },
+            "title": {
+              "type": "string",
+              "title": "Body name",
+              "description": "Leave empty for openGrid snap",
+              "maxLength": 60
+            }
+          },
+          "x-solidcraft-icon": "i/board.svg"
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "openGrid snap"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Snap"
+          }
+        ]
       }
     ],
     "commands": [
@@ -358,7 +455,12 @@
       "solid.remove",
       "model.body_features",
       "timeline.group",
-      "plugin.preview"
+      "plugin.preview",
+      "sketch.slot.center_to_center",
+      "solid.pattern.circular",
+      "model.faces",
+      "model.edges",
+      "solid.move"
     ],
     "limits": {
       "fuel": 2000000000,

@@ -14,6 +14,7 @@ mod bindings {
 
 pub mod board;
 pub mod connector;
+pub mod snap;
 pub mod wall;
 
 pub use board::{parse, Options, TILE};
@@ -53,7 +54,11 @@ pub fn plan(entry: &str, params: &Value) -> Result<(String, Vec<Value>), String>
             let w = wall::parse(params)?;
             Ok((w.name.clone(), wall::commands(&w)))
         }
-        other => Err(format!("unknown entry `{other}` (use `board`, `connector` or `wall`)")),
+        "snap" => {
+            let o = snap::parse(params)?;
+            Ok((o.name.clone(), snap::commands(&o)))
+        }
+        other => Err(format!("unknown entry `{other}` (use `board`, `wall`, `connector` or `snap`)")),
     }
 }
 
@@ -232,6 +237,11 @@ mod guest {
                     params = preview_params(&params);
                 }
             }
+            // snaps on a picked face: where they go, worked out from the face
+            if let Some(face) = params.get("face").and_then(|f| f.get(0)).filter(|_| entry == "snap").cloned() {
+                let on = snap_face(&face, &params).map_err(|e| invalid(format!("Face: {e}")))?;
+                params["on_face"] = on;
+            }
             let (mut body, mut cmds) = plan(&entry, &params).map_err(invalid)?;
             // A body named like one already in the design would get an automatic name that
             // SolidCraft doesn't keep when it rebuilds: give it a free name of its own instead.
@@ -266,6 +276,33 @@ mod guest {
             }
             Ok(json!({"body": body, "commands": total}).to_string())
         }
+    }
+
+    fn host(c: &str, a: Value) -> Result<Value, String> {
+        let r: Value = serde_json::from_str(&commands::run(c, &a.to_string()).map_err(|e| format!("{c}: {e:?}"))?).unwrap_or(Value::Null);
+        Ok(r.get("result").cloned().unwrap_or(r))
+    }
+
+    /// The snaps' grid and placement for a picked face, and the body to join them to.
+    fn snap_face(face: &Value, params: &Value) -> Result<Value, String> {
+        let body = face["body"].as_str().ok_or("pick a face")?;
+        let index = face["index"].as_u64().ok_or("pick a face")?;
+        let faces = host("model.faces", json!({"body": body}))?;
+        let f = faces["faces"].as_array().into_iter().flatten().find(|f| f["index"].as_u64() == Some(index)).ok_or("that face is gone")?;
+        if f["surface_type"] != "plane" {
+            return Err("pick a flat face".into());
+        }
+        let v3 = |v: &Value| -> Option<[f64; 3]> { Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?]) };
+        let normal = v3(&f["plane_normal"]).ok_or("pick a flat face")?;
+        let name = f["name"].as_str().unwrap_or_default().to_string();
+        let edges = host("model.edges", json!({"body": body}))?;
+        let points: Vec<[f64; 3]> = edges["edges"].as_array().into_iter().flatten()
+            .filter(|e| e["name"].as_str().unwrap_or_default().split('|').any(|n| n == name))
+            .flat_map(|e| ["start", "mid", "end"].into_iter().filter_map(|k| v3(&e[k])).collect::<Vec<_>>()).collect();
+        let o = snap::parse(params)?;
+        let (grid, matrix) = snap::place_on_face(normal, &points, o.thickness())?;
+        let join = params.get("join").and_then(|v| v.as_bool()).unwrap_or(true);
+        Ok(json!({"grid": grid, "matrix": matrix, "join": if join { json!(body) } else { Value::Null }}))
     }
 
     impl DialogGuest for OpenGrid {

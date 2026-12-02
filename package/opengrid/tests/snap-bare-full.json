@@ -1,0 +1,16 @@
+{
+  "entry": "snap",
+  "params": {
+    "snap": "Bare",
+    "board": "Full"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 3715.488
+      }
+    },
+    "tolerance": 0.0001
+  }
+}
