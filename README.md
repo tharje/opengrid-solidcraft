@@ -72,6 +72,15 @@ connectors that join them, in rows in front of the wall. The form says how many 
 connectors it will be. A big wall can take a few minutes: it runs as a long job, with its progress
 at the bottom right.
 
+**On a face**: click a wall or any other flat face on your model, standing, lying or tilted, the
+way the Gridfinity plugin's drawer baseplate fills a drawer's floor. The boards lie on it with
+their backs against it, together and centred, what is left over shared out on both sides. On a face
+that isn't a rectangle, with a notch, a window or a slanted edge, the tiles that don't fit wholly on
+it are left out, and each board gets slots only where it meets another and corners cut only where
+the whole is cornered.
+
+![A wall with a window filled with boards](docs/images/wall-on-face.png)
+
 ## Connectors
 The small pegs that join two boards edge to edge: each half fits a slot, with a waist that clicks
 past the slot's neck. **Clearance** makes them smaller on every side (0.1 mm by default): more if
@@ -107,7 +116,7 @@ Inspect the package to get its approval hash, then run an entry:
 | Entry | Keys |
 |---|---|
 | `board` | `width`, `height` (tiles, 1 to 20), `board` (`Full`, `Lite`, `Heavy`), `leave_out`, `connectors` (`All sides`, `Left and right`, `Front and back`, `None`), `screw_holes` (`None`, `Corners`, `Every node`, `Every 2nd node`, `Every 3rd node`), `screw`, `chamfers` (`Corners`, `Everywhere`, `None`), `solid_back`, `position_x`, `position_y`, `title` |
-| `wall` | `wall_width`, `wall_height`, `max_board` (mm), `board`, `screw_holes`, `screw`, `chamfers`, `solid_back`, `make_connectors`, `clearance`, `position_x`, `position_y`, `title` |
+| `wall` | `face`, `wall_width`, `wall_height`, `max_board` (mm), `board`, `screw_holes`, `screw`, `chamfers`, `solid_back`, `make_connectors`, `clearance`, `position_x`, `position_y`, `title` |
 | `connector` | `count`, `clearance` (mm), `position_x`, `position_y`, `title` |
 | `snap` | `snap` (`Bare`, `Mounting`), `board` (`Full`, `Lite`), `screw`, `face`, `join`, `count`, `position_x`, `position_y`, `title` |
 
