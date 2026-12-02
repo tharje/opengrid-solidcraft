@@ -108,7 +108,11 @@
               "type": "boolean",
               "title": "Solid back",
               "description": "Lite only: a 0.6 mm solid back, for double-sided tape",
-              "default": false
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "board",
+                "eq": "Lite"
+              }
             },
             "position_x": {
               "type": "number",
@@ -131,7 +135,8 @@
               "maxLength": 60
             }
           },
-          "x-solidcraft-icon": "i/board.svg"
+          "x-solidcraft-icon": "i/board.svg",
+          "x-solidcraft-field-order": "declared"
         },
         "slots": [
           {
@@ -236,7 +241,11 @@
               "type": "boolean",
               "title": "Solid back",
               "description": "Lite only: a 0.6 mm solid back, for double-sided tape",
-              "default": false
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "board",
+                "eq": "Lite"
+              }
             },
             "make_connectors": {
               "type": "boolean",
@@ -251,7 +260,11 @@
               "minimum": 0,
               "maximum": 0.4,
               "default": 0.1,
-              "unit": "mm"
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "make_connectors",
+                "eq": true
+              }
             },
             "position_x": {
               "type": "number",
@@ -274,7 +287,8 @@
               "maxLength": 50
             }
           },
-          "x-solidcraft-icon": "i/board.svg"
+          "x-solidcraft-icon": "i/wall.svg",
+          "x-solidcraft-field-order": "declared"
         },
         "slots": [
           {
@@ -329,7 +343,8 @@
               "maxLength": 60
             }
           },
-          "x-solidcraft-icon": "i/board.svg"
+          "x-solidcraft-icon": "i/connector.svg",
+          "x-solidcraft-field-order": "declared"
         },
         "slots": [
           {
@@ -379,15 +394,11 @@
                 "M4 countersunk",
                 "M3 countersunk"
               ],
-              "default": "4 mm wood screw"
-            },
-            "count": {
-              "type": "integer",
-              "title": "Snaps",
-              "description": "How many, in rows of ten",
-              "minimum": 1,
-              "maximum": 50,
-              "default": 1
+              "default": "4 mm wood screw",
+              "x-solidcraft-visible-when": {
+                "field": "snap",
+                "eq": "Mounting"
+              }
             },
             "face": {
               "type": "array",
@@ -406,6 +417,14 @@
               "title": "Join to the model",
               "description": "With a face picked: join the snaps to the body the face is on",
               "default": true
+            },
+            "count": {
+              "type": "integer",
+              "title": "Snaps",
+              "description": "How many, in rows of ten",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 1
             },
             "position_x": {
               "type": "number",
@@ -426,7 +445,8 @@
               "maxLength": 60
             }
           },
-          "x-solidcraft-icon": "i/board.svg"
+          "x-solidcraft-icon": "i/snap.svg",
+          "x-solidcraft-field-order": "declared"
         },
         "slots": [
           {
